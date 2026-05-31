@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>风力机变桨控制模拟系统 - 工程化版</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>风力机变桨控制模拟系统</h1>
+            <p class="subtitle">Wind Turbine Pitch Control Simulation - Engineering Edition</p>
+        </header>
+
+        <div class="main-content">
+            <div class="left-panel">
+                <div class="canvas-container">
+                    <canvas id="turbineCanvas" width="500" height="500"></canvas>
+                    <div class="canvas-overlay">
+                        <div class="pitch-angle-gauge">
+                            <canvas id="pitchGauge" width="120" height="120"></canvas>
+                            <div class="gauge-label">变桨角度</div>
+                            <div class="gauge-value" id="pitchGaugeValue">0.0°</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="charts-row">
+                    <div class="chart-container">
+                        <h3>功率输出曲线</h3>
+                        <canvas id="powerChart" width="500" height="180"></canvas>
+                    </div>
+                    <div class="chart-container">
+                        <h3>风速-功率特性曲线</h3>
+                        <canvas id="windPowerCurve" width="500" height="180"></canvas>
+                        <div class="curve-legend">
+                            <span class="legend-item"><span class="legend-color theory"></span>理论曲线</span>
+                            <span class="legend-item"><span class="legend-color actual"></span>实际运行点</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="charts-row">
+                    <div class="chart-container">
+                        <h3>变桨角度变化曲线</h3>
+                        <canvas id="pitchChart" width="500" height="150"></canvas>
+                    </div>
+                    <div class="chart-container">
+                        <h3>转速与载荷</h3>
+                        <canvas id="speedLoadChart" width="500" height="150"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <div class="right-panel">
+                <div class="fault-warning-panel" id="faultWarningPanel">
+                    <h3>⚠️ 故障预警系统</h3>
+                    <div class="fault-list" id="faultList">
+                        <div class="fault-item normal">
+                            <span class="fault-status">●</span>
+                            <span class="fault-message">系统运行正常</span>
+                        </div>
+                    </div>
+                    <div class="fault-stats">
+                        <div class="stat-item">
+                            <span class="stat-label">运行时间</span>
+                            <span class="stat-value" id="faultRunTime">00:00:00</span>
+                        </div>
+                        <div class="stat-item">
+                            <span class="stat-label">预警次数</span>
+                            <span class="stat-value" id="warningCount">0</span>
+                        </div>
+                        <div class="stat-item">
+                            <span class="stat-label">故障次数</span>
+                            <span class="stat-value" id="faultCount">0</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="control-panel">
+                    <h2>控制面板</h2>
+                    
+                    <div class="control-group">
+                        <label for="windSpeed">风速: <span id="windSpeedValue">10</span> m/s</label>
+                        <input type="range" id="windSpeed" min="0" max="25" step="0.5" value="10">
+                        <div class="range-labels">
+                            <span>0</span>
+                            <span>切入 3</span>
+                            <span>额定 12</span>
+                            <span>切出 25</span>
+                        </div>
+                    </div>
+
+                    <div class="control-group">
+                        <label for="pitchAngle">桨距角: <span id="pitchAngleValue">0</span>°</label>
+                        <input type="range" id="pitchAngle" min="-5" max="30" step="0.5" value="0">
+                        <div class="range-labels">
+                            <span>-5°</span>
+                            <span>0°</span>
+                            <span>15°</span>
+                            <span>30°</span>
+                        </div>
+                    </div>
+
+                    <div class="control-group">
+                        <label for="simulationSpeed">模拟速度: <span id="simulationSpeedValue">1</span>x</label>
+                        <input type="range" id="simulationSpeed" min="0.1" max="5" step="0.1" value="1">
+                        <div class="range-labels">
+                            <span>0.1x</span>
+                            <span>1x</span>
+                            <span>3x</span>
+                            <span>5x</span>
+                        </div>
+                    </div>
+
+                    <div class="control-group auto-pitch-toggle">
+                        <label class="switch">
+                            <input type="checkbox" id="autoPitchToggle" checked>
+                            <span class="slider"></span>
+                        </label>
+                        <span class="toggle-label">自动变桨控制</span>
+                    </div>
+
+                    <div class="button-group">
+                        <button id="startBtn" class="btn btn-primary">开始模拟</button>
+                        <button id="pauseBtn" class="btn btn-secondary">暂停</button>
+                        <button id="resetBtn" class="btn btn-warning">重置</button>
+                        <button id="saveBtn" class="btn btn-success">保存快照</button>
+                    </div>
+                </div>
+
+                <div class="pid-tuning-panel">
+                    <h3>🎛️ PID参数自动整定</h3>
+                    <div class="pid-params">
+                        <div class="pid-param">
+                            <label for="pitchKp">Kp (比例): <span id="kpValue">0.50</span></label>
+                            <input type="range" id="pitchKp" min="0.1" max="2" step="0.05" value="0.5">
+                        </div>
+                        <div class="pid-param">
+                            <label for="pitchKi">Ki (积分): <span id="kiValue">0.05</span></label>
+                            <input type="range" id="pitchKi" min="0.01" max="0.2" step="0.01" value="0.05">
+                        </div>
+                        <div class="pid-param">
+                            <label for="pitchKd">Kd (微分): <span id="kdValue">0.01</span></label>
+                            <input type="range" id="pitchKd" min="0" max="0.1" step="0.005" value="0.01">
+                        </div>
+                    </div>
+                    <div class="button-group">
+                        <button id="applyPIDBtn" class="btn btn-info">应用参数</button>
+                        <button id="autoTuneBtn" class="btn btn-primary">自动整定</button>
+                        <button id="resetPIDBtn" class="btn btn-secondary">恢复默认</button>
+                    </div>
+                    <div class="tuning-status" id="tuningStatus">
+                        <span class="status-indicator ready"></span>
+                        <span id="tuningStatusText">就绪</span>
+                    </div>
+                </div>
+
+                <div class="data-panel">
+                    <h2>实时数据</h2>
+                    <div class="data-grid">
+                        <div class="data-item highlight">
+                            <span class="data-label">风轮转速</span>
+                            <span class="data-value" id="rotorSpeed">0.00</span>
+                            <span class="data-unit">rpm</span>
+                            <div class="data-bar"><div class="data-bar-fill" id="rotorSpeedBar"></div></div>
+                        </div>
+                        <div class="data-item highlight">
+                            <span class="data-label">功率输出</span>
+                            <span class="data-value" id="powerOutput">0.00</span>
+                            <span class="data-unit">kW</span>
+                            <div class="data-bar"><div class="data-bar-fill power" id="powerOutputBar"></div></div>
+                        </div>
+                        <div class="data-item">
+                            <span class="data-label">实际桨距角</span>
+                            <span class="data-value" id="actualPitchAngle">0.00</span>
+                            <span class="data-unit">°</span>
+                        </div>
+                        <div class="data-item">
+                            <span class="data-label">变桨速率</span>
+                            <span class="data-value" id="pitchRate">0.00</span>
+                            <span class="data-unit">°/s</span>
+                        </div>
+                        <div class="data-item">
+                            <span class="data-label">叶尖速比</span>
+                            <span class="data-value" id="tipSpeedRatio">0.00</span>
+                            <span class="data-unit">λ</span>
+                        </div>
+                        <div class="data-item">
+                            <span class="data-label">风能利用系数</span>
+                            <span class="data-value" id="powerCoeff">0.00</span>
+                            <span class="data-unit">Cp</span>
+                        </div>
+                        <div class="data-item">
+                            <span class="data-label">叶片载荷</span>
+                            <span class="data-value" id="bladeLoad">0.00</span>
+                            <span class="data-unit">kN</span>
+                        </div>
+                        <div class="data-item">
+                            <span class="data-label">运行时间</span>
+                            <span class="data-value" id="runTime">00:00</span>
+                            <span class="data-unit">mm:ss</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="snapshots-panel">
+                    <h2>历史快照</h2>
+                    <div class="snapshots-list" id="snapshotsList">
+                        <p class="empty-message">暂无快照数据</p>
+                    </div>
+                    <div class="button-group">
+                        <button id="exportCSVBtn" class="btn btn-info">导出CSV</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="wind_turbine_dynamics.js"></script>
+    <script src="simulation.js"></script>
+</body>
+</html>
